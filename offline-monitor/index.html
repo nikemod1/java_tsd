@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline Download Monitor</title>
+  <style>
+    :root {
+      --bg1: #0b1220;
+      --bg2: #131d33;
+      --card: #17253d;
+      --line: #2a4269;
+      --text: #e5efff;
+      --muted: #9fb8df;
+      --ok: #5ce0b5;
+      --warn: #f6c45f;
+      --bad: #f1737a;
+      --accent: #6eb5ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, #1a3158 0, transparent 45%),
+        radial-gradient(circle at 85% 85%, #1d3a45 0, transparent 45%),
+        linear-gradient(140deg, var(--bg1), var(--bg2));
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .card {
+      background: rgba(23, 37, 61, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.8rem;
+      letter-spacing: 0.01em;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .clock {
+      color: var(--accent);
+      font-weight: 700;
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(10, 20, 34, 0.44);
+    }
+
+    .stat p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.83rem;
+    }
+
+    .stat h2 {
+      margin: 6px 0 0;
+      font-size: 1.55rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1.4fr 5fr 1.2fr 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: rgba(9, 18, 31, 0.45);
+    }
+
+    .bar {
+      height: 10px;
+      border-radius: 999px;
+      background: #1f2f4c;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #51ddb2, #6eb5ff);
+      transition: width 0.4s ease;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.8rem;
+      padding: 3px 6px;
+      border-radius: 999px;
+      border: 1px solid #34517a;
+    }
+
+    .pending { color: var(--muted); }
+    .active { color: var(--warn); border-color: #7b6533; }
+    .done { color: var(--ok); border-color: #2f6d59; }
+
+    .logs {
+      max-height: 320px;
+      overflow: auto;
+      display: grid;
+      gap: 6px;
+    }
+
+    .log {
+      border-left: 3px solid var(--accent);
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.9rem;
+    }
+
+    .log span {
+      display: block;
+      color: var(--muted);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.75rem;
+      margin-bottom: 2px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: 1px solid #325582;
+      background: rgba(67, 122, 189, 0.28);
+      color: #eaf4ff;
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button:hover { background: rgba(67, 122, 189, 0.4); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+      .grid { grid-template-columns: 1fr; }
+      .row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card head">
+      <div>
+        <p class="sub">Works fully offline - no internet required</p>
+        <h1>Download Monitoring Website</h1>
+      </div>
+      <div class="clock" id="clock">--:--:--</div>
+    </section>
+
+    <section class="stats">
+      <article class="stat card"><p>Overall</p><h2 id="overallPct">0%</h2></article>
+      <article class="stat card"><p>Downloaded</p><h2 id="downloadedMb">0 MB</h2></article>
+      <article class="stat card"><p>Completed</p><h2 id="completedCount">0 / 4</h2></article>
+      <article class="stat card"><p>Avg Throughput</p><h2 id="throughput">0.0 MB/s</h2></article>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h3 style="margin-top:0;">File Progress</h3>
+        <div id="rows"></div>
+        <div class="actions">
+          <button id="startBtn">Start Monitoring</button>
+          <button id="resetBtn">Reset</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3 style="margin-top:0;">Event Log</h3>
+        <div id="logs" class="logs"></div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const files = [
+      { name: "video-course.zip", total: 60, done: 0, state: "pending" },
+      { name: "design-assets.rar", total: 45, done: 0, state: "pending" },
+      { name: "database-backup.tar", total: 80, done: 0, state: "pending" },
+      { name: "presentation.pptx", total: 25, done: 0, state: "pending" }
+    ];
+
+    let startedAt = 0;
+    let timerId = null;
+
+    const rows = document.getElementById("rows");
+    const logs = document.getElementById("logs");
+    const overallPct = document.getElementById("overallPct");
+    const downloadedMb = document.getElementById("downloadedMb");
+    const completedCount = document.getElementById("completedCount");
+    const throughput = document.getElementById("throughput");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const clock = document.getElementById("clock");
+
+    function addLog(text) {
+      const item = document.createElement("div");
+      item.className = "log";
+      const t = new Date().toLocaleTimeString();
+      item.innerHTML = "<span>" + t + "</span>" + text;
+      logs.prepend(item);
+      while (logs.children.length > 24) {
+        logs.removeChild(logs.lastChild);
+      }
+    }
+
+    function statusClass(state) {
+      if (state === "done") return "status done";
+      if (state === "active") return "status active";
+      return "status pending";
+    }
+
+    function renderRows() {
+      rows.innerHTML = "";
+      files.forEach((f) => {
+        const pct = Math.round((f.done * 100) / f.total);
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML =
+          "<strong>" + f.name + "</strong>" +
+          "<div class='bar'><div class='fill' style='width:" + pct + "%'></div></div>" +
+          "<span>" + f.done + " / " + f.total + " MB</span>" +
+          "<span class='" + statusClass(f.state) + "'>" + f.state.toUpperCase() + "</span>";
+        rows.appendChild(row);
+      });
+    }
+
+    function renderStats() {
+      const total = files.reduce((n, f) => n + f.total, 0);
+      const done = files.reduce((n, f) => n + f.done, 0);
+      const completed = files.filter((f) => f.done >= f.total).length;
+
+      const pct = total === 0 ? 0 : Math.round((done * 100) / total);
+      overallPct.textContent = pct + "%";
+      downloadedMb.textContent = done + " MB";
+      completedCount.textContent = completed + " / " + files.length;
+
+      if (startedAt === 0) {
+        throughput.textContent = "0.0 MB/s";
+      } else {
+        const elapsed = Math.max(1, (Date.now() - startedAt) / 1000);
+        throughput.textContent = (done / elapsed).toFixed(1) + " MB/s";
+      }
+
+      if (completed === files.length && timerId) {
+        clearInterval(timerId);
+        timerId = null;
+        startBtn.disabled = false;
+        addLog("All downloads completed.");
+      }
+    }
+
+    function stepDownloads() {
+      files.forEach((f) => {
+        if (f.done >= f.total) {
+          f.state = "done";
+          return;
+        }
+        const chunk = Math.floor(Math.random() * 6) + 1;
+        f.done = Math.min(f.done + chunk, f.total);
+        f.state = f.done >= f.total ? "done" : "active";
+      });
+
+      renderRows();
+      renderStats();
+    }
+
+    function startMonitoring() {
+      if (timerId) return;
+      startedAt = Date.now();
+      startBtn.disabled = true;
+      addLog("Monitoring started.");
+
+      files.forEach((f) => {
+        if (f.done === 0) addLog("Started: " + f.name);
+      });
+
+      timerId = setInterval(stepDownloads, 700);
+    }
+
+    function resetMonitoring() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      startedAt = 0;
+      files.forEach((f) => {
+        f.done = 0;
+        f.state = "pending";
+      });
+      startBtn.disabled = false;
+      renderRows();
+      renderStats();
+      addLog("Dashboard reset.");
+    }
+
+    startBtn.addEventListener("click", startMonitoring);
+    resetBtn.addEventListener("click", resetMonitoring);
+
+    setInterval(() => {
+      clock.textContent = new Date().toLocaleTimeString();
+    }, 1000);
+
+    clock.textContent = new Date().toLocaleTimeString();
+    renderRows();
+    renderStats();
+    addLog("Offline dashboard ready.");
+  </script>
+</body>
+</html>

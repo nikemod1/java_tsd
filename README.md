@@ -12,6 +12,7 @@ This project simulates downloading multiple files concurrently using Java thread
 - `FileDownloadSimulatorApp` - entry point
 - `DownloadTask` - one simulated file download worker
 - `DownloadTracker` - live progress monitor thread
+- `MonitoringDashboardUI` - desktop monitoring UI built with Java Swing
 
 ## Requirements
 - Java 8+ (tested with OpenJDK 25)
@@ -22,10 +23,30 @@ This project simulates downloading multiple files concurrently using Java thread
 mvn compile exec:java -Dexec.mainClass="com.example.simulator.FileDownloadSimulatorApp"
 ```
 
+## Run Java Monitoring UI
+```bash
+mvn compile exec:java -Dexec.mainClass="com.example.simulator.MonitoringDashboardUI"
+```
+
+This opens a Swing dashboard that monitors file download progress in real time.
+Click **Start Monitoring** to begin the simulated downloads.
+
+## Offline Website Monitor (No Internet Required)
+Open this file directly in any browser:
+
+offline-monitor/index.html
+
+This page is fully offline and uses no external scripts, fonts, APIs, or CDNs.
+
 ## Alternative run (without exec plugin)
 ```bash
 mvn package
 java -cp target/classes com.example.simulator.FileDownloadSimulatorApp
+```
+
+### Alternative run for Java Monitoring UI
+```bash
+java -cp target/classes com.example.simulator.MonitoringDashboardUI
 ```
 
 ## Run on Windows without PATH setup
